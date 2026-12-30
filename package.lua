@@ -7,7 +7,7 @@ local package = { name = name, version = config.version, commandName = "dgcore",
 DGCombatPackages = DGCombatPackages or { entries = {} }
 local entries = DGCombatPackages.entries
 local supported = { "DragonGateItemTools", "TheHunt", "GrindShield", "GrindTurning",
-    "GrindTarget", "GrindDisarm", "GrindQD", "AutoLight" }
+    "GrindTarget", "GrindDisarm", "GrindQD", "GrindSC", "AutoLight" }
 
 function package.say(message)
     echo("\n[DG Core] " .. message .. "\n")
