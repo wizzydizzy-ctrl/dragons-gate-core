@@ -66,6 +66,13 @@ def build(version, output):
         f'    initialize({{}}, nil, {helpers})\n'
         'end)\n'
     )
+    suite = "local install = " + function("suite.lua") + "\n" + (
+        'tempTimer(0.25, function()\n'
+        '    if not uninstallPackage("DragonGateSuiteInstaller") then return end\n'
+        f'    install({helpers})\n'
+        'end)\n'
+    )
+    write_package(output / "DragonGateSuiteInstaller.mpackage", suite)
     asset = output / f"{NAME}.mpackage"
     write_package(asset, runtime, version)
     write_package(output / f"{NAME}Installer.mpackage", installer)

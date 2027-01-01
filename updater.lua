@@ -84,7 +84,9 @@ local function replace(candidate, backup, targetVersion, done)
         return notify(done, "skipped")
     end
     local session
-    if package.isRunning() then session = package.pauseForUpdate() end
+    -- A stopped hunt still tracks confirmed group members for the next start.
+    local preserveGroup = package.name == "TheHunt" and package.pauseForUpdate and package.resumeAfterUpdate
+    if package.isRunning() or preserveGroup then session = package.pauseForUpdate() end
     local function resume(entry)
         if session then entry.resumeAfterUpdate(session) end
     end

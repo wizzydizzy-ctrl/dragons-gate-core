@@ -2,7 +2,19 @@
 
 Shared code and updates for Dragon’s Gate player automation in Mudlet 5.0 or newer.
 
-## Install
+## Install the full player suite
+
+Paste this single line in your Dragon’s Gate player profile in Mudlet 5 or newer. Use a profile with GMCP turned on.
+
+~~~lua
+lua installPackage("https://github.com/wizzydizzy-ctrl/dragons-gate-core/releases/latest/download/DragonGateSuiteInstaller.mpackage")
+~~~
+
+The installer adds Core, Item Tools (getall, sellall and sellhunt), TheHunt, GrindShield, GrindTurning, GrindTarget, GrindDisarm, GrindQD, GrindSC, NightTrainAll and AutoLight. The HUD is separate. Each package is checked against its release size and SHA-256 checksum. Existing packages and settings are left in place.
+
+Wait for the **Finished** message, then use `dgcore status` to check the list. If a download fails, paste the same line again. Use `dgcore update` for future updates. Installing leaves hunts, training and sales stopped. AutoLight defaults to automatic mode for races without night vision.
+
+## Install only Core
 
 Paste this line into the Mudlet command bar in your player profile.
 
@@ -18,7 +30,7 @@ lua installPackage("https://github.com/wizzydizzy-ctrl/dragons-gate-core/release
 - `dgcore update core` updates Core alone.
 - `dgcore rollback` restores the previously saved Core release.
 
-Use an individual update command if you only want to update that package. The suite updates installed GitHub copies of TheHunt, GrindShield, GrindTurning, GrindTarget, GrindDisarm, GrindQD, GrindSC, NightTrainAll, AutoLight, and Item Tools, including upgrades from releases before Core. A session that supports pause and resume continues after the update. NightTrainAll can update while stopped or waiting on a hidden character. Finish an active pickup, sale, or light change before updating its package.
+Use an individual update command if you only want to update that package. The suite updates installed GitHub copies of TheHunt, GrindShield, GrindTurning, GrindTarget, GrindDisarm, GrindQD, GrindSC, NightTrainAll, AutoLight, and Item Tools, including upgrades from releases before Core. A session that supports pause and resume continues after the update. Updating TheHunt while it is stopped preserves the current character’s confirmed group roster and leaves the hunt stopped. NightTrainAll can update while stopped or waiting on a hidden character. Finish an active pickup, sale, or light change before updating its package.
 
 ## Shared behavior
 
@@ -30,4 +42,4 @@ Core provides gear replacement, class and spell rules, common inventory and HUD 
 python3 build.py 0.1.0
 ```
 
-Attach both packages and `manifest.json` to the corresponding GitHub release.
+Attach the Core package, the standalone installer, the suite installer and `manifest.json` to the corresponding GitHub release.
