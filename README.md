@@ -18,7 +18,7 @@ lua installPackage("https://github.com/wizzydizzy-ctrl/dragons-gate-core/release
 - `dgcore update core` updates Core alone.
 - `dgcore rollback` restores the previously saved Core release.
 
-Use an individual update command if you only want to update that package. The suite updates installed GitHub copies of TheHunt, GrindShield, GrindTurning, GrindTarget, GrindDisarm, GrindQD, GrindSC, AutoLight, and Item Tools, including upgrades from releases before Core. A session that supports pause and resume continues after the update. Finish an active pickup, sale, or light change before updating its package.
+Use an individual update command if you only want to update that package. The suite updates installed GitHub copies of TheHunt, GrindShield, GrindTurning, GrindTarget, GrindDisarm, GrindQD, GrindSC, NightTrainAll, AutoLight, and Item Tools, including upgrades from releases before Core. A session that supports pause and resume continues after the update. NightTrainAll can update while stopped or waiting on a hidden character. Finish an active pickup, sale, or light change before updating its package.
 
 ## Shared behavior
 
