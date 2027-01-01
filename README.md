@@ -36,6 +36,12 @@ Use an individual update command if you only want to update that package. The su
 
 Core provides gear replacement, class and spell rules, common inventory and HUD readers, status formatting, and command abbreviations. Individual scripts control their own combat, recovery thresholds, and training. Core recognizes Dragon stages with wing and color descriptions, including second-stage Drakes.
 
+## Optional backpack storage
+
+Run `dgcore update` to get compatible versions of Core, TheHunt and Item Tools. Open your carried backpacks, then set `thehunt backpack on` before starting. The setting defaults to off per character. Keep item pickup on and bag breaking off.
+
+Core stores starting contents and confirmed deposits in `DragonGateCoreData/hunt-backpacks-<character>.tsv` in the local Mudlet profile. The record survives stops and restarts. `sellhunt preview` checks eligible deposits without moving anything. SellHunt verifies the current contents and the game receipt before selling. SellAll leaves backpacks alone.
+
 ## Monster and loot catalogs
 
 TheHunt uses the shared monster names and target words in Core. Character and area restrictions still apply. Check the active source with `thehunt status`. Use `thehunt debug` to identify an unrecognized monster.

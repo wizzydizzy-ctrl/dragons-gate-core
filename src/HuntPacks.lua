@@ -1,0 +1,203 @@
+-- TheHunt and SellHunt share only confirmed transfers. Never infer a sale
+-- from a newly seen item. A saved record is scoped to this profile and toon.
+local packs = {}
+local record = {}
+record.__index = record
+
+local function clean(s)
+    local name = s:lower():gsub("%s+", " "):match("^%s*(.-)%s*$")
+    name = name:gsub("^your ", ""):gsub("^the ", ""):gsub("^an? ", ""):gsub("^some ", "")
+        :gsub("^%d+ ", ""):gsub("^pair of ", ""):gsub("^set of ", "")
+    return (name:gsub("^locked ", ""):gsub("^closed ", ""):gsub("^open ", ""))
+end
+packs.clean = clean
+
+local function valid(name)
+    return name and #name <= 160 and name:match("^[%a%d][%a%d '%-]*$")
+end
+
+function packs.allowed(name)
+    return valid(name) and not (name:match("%f[%a]backpacks?%f[%A]") or name:match("%f[%a]packs?$")
+        or name:match("deposit[%s%-]box") or name:match("%f[%a]broken%f[%A]")
+        or name:match("%f[%a]ruined%f[%A]") or name:match("%f[%a]coins?$"))
+end
+
+-- Number each visible copy, but persist one combined baseline per name.
+-- If a matching copy cannot be inspected, skip the whole set.
+function packs.list(rows)
+    local out, seen, index = {}, {}, 0
+    for _,row in ipairs(rows) do
+        local name, count = clean(row.name), row.quantity or 1
+        if name:find("backpack",1,true) then
+            if not name:match("%f[%a]backpack$") or count ~= 1 then return {} end
+            index = index + 1
+            seen[name] = (seen[name] or 0) + 1
+            if valid(name) and not row.equipped and row.carried ~= false and not row.broken and not row.locked
+                and (row.packOpen or row.state == "open") then
+                out[#out+1] = {name=name, selector=index==1 and "backpack" or index.." backpack"}
+            end
+        end
+    end
+    for _,row in ipairs(out) do seen[row.name] = seen[row.name]-1 end
+    for i=#out,1,-1 do if seen[out[i].name] ~= 0 then table.remove(out,i) end end
+    local counts = {}
+    for _,job in ipairs(out) do counts[job.name] = (counts[job.name] or 0)+1 end
+    for _,job in ipairs(out) do job.copies = counts[job.name] end
+    return out
+end
+
+-- Accept only complete container replies. In particular, an unrelated
+-- look or a prompt cannot finish a wrapped list.
+function packs.contents(job, line)
+    local s = line:lower():match("^%s*(.-)%s*$")
+    if not job.text then
+        if s == "there is nothing inside that." then return {} end
+        local label, first = s:match("^inside (.-) you see%s*(.*)$")
+        if not label then return end
+        if clean(label) ~= job.name then return false end
+        job.text = first
+    else
+        if s:match("^you ") or s:match("^inside .+ you see") then return false end
+        job.text = job.text .. " " .. s
+    end
+    if #job.text > 8192 or job.text:find("[^%a%d ,.'%-]") then return false end
+    if not job.text:match("%.$") then return end
+    local text = job.text:sub(1,-2):gsub("%s+"," "):gsub(",? and (an? )",", %1")
+        :gsub(",? and (some )",", %1"):gsub(",? and (%d+ )",", %1")
+    local items = {}
+    for part in text:gmatch("[^,]+") do
+        local name = clean(part)
+        local count = tonumber(part:match("^%s*(%d+)%s")) or 1
+        if not valid(name) or count < 1 or count > 99999 then return false end
+        items[name] = (items[name] or 0) + count
+    end
+    if not next(items) then return false end
+    return items
+end
+
+function packs.load(player)
+    if type(player) ~= "string" or not player:match("^[a-zA-Z][a-zA-Z'%-]*$") then return end
+    local key = player:lower()
+    local path = getMudletHomeDir().."/DragonGateCoreData/hunt-backpacks-"..key..".tsv"
+    local self = setmetatable({path=path, key=key, data={}}, record)
+    local file = io.open(path,"rb")
+    if not file then
+        if lfs and lfs.attributes(path,"mode")=="file" then return end
+        return self
+    end
+    local text = file:read(512000)
+    file:close()
+    if not text or #text >= 512000 or text:sub(-1) ~= "\n" then return end
+    local current, total, finished
+    for line in text:gmatch("([^\n]*)\n") do
+        if finished then return end
+        if not total then
+            if line ~= "HUNT1\t"..key then return end
+            total = 0
+        elseif line == "END\t"..total then
+            finished = true
+        else
+            local bag, copies = line:match("^P\t([^\t]+)\t(%d+)$")
+            if bag then
+                if not valid(bag) or self.data[bag] or tonumber(copies)<1 or tonumber(copies)>25 then return end
+                current = {base={}, loot={}, copies=tonumber(copies)}
+                self.data[bag] = current
+            else
+                local field,name,n = line:match("^(%a+)\t([^\t]+)\t(%d+)$")
+                if not current or not valid(name) or (field~="base" and field~="loot")
+                    or current.base[name] or current.loot[name] or tonumber(n)<1
+                    or (field=="loot" and (n~="1" or not packs.allowed(name))) then return end
+                current[field][name] = tonumber(n)
+            end
+            total = total+1
+        end
+    end
+    if finished then return self end
+end
+
+function record:save()
+    local lines = {"HUNT1\t"..self.key}
+    for bag,info in pairs(self.data) do
+        lines[#lines+1] = "P\t"..bag.."\t"..info.copies
+        for _,field in ipairs({"base","loot"}) do
+            local items = info[field]
+            for name,n in pairs(items) do lines[#lines+1] = field.."\t"..name.."\t"..n end
+        end
+    end
+    lines[#lines+1] = "END\t"..(#lines-1)
+    if lfs then lfs.mkdir(getMudletHomeDir().."/DragonGateCoreData") end
+    local f = io.open(self.path..".tmp","wb")
+    if not f then return false end
+    local wrote = f:write(table.concat(lines,"\n"),"\n")
+    if not f:close() or not wrote then return false end
+    return os.rename(self.path..".tmp",self.path)
+end
+
+function record:pending()
+    for _,p in pairs(self.data) do if next(p.loot) then return true end end
+    return false
+end
+
+function packs.merge(group,job,contents)
+    group[job.name] = group[job.name] or {}
+    local counts = group[job.name]
+    for name,n in pairs(contents) do counts[name] = (counts[name] or 0)+n end
+end
+
+function record:snapshot(bag, contents, copies)
+    local old = self.data[bag]
+    copies = copies or 1
+    if old and next(old.loot) and old.copies ~= copies then return false end
+    local nextBag = {base={}, loot={}, copies=copies}
+    for name,n in pairs(contents) do
+        if n == 1 and old and old.loot[name] and not old.base[name] then
+            nextBag.loot[name] = 1
+        else
+            nextBag.base[name] = n
+        end
+    end
+    -- When resuming a hunt retain protection for original gear currently
+    -- readied or temporarily moved outside the backpack.
+    if old and next(nextBag.loot) then
+        for name,count in pairs(old.base) do nextBag.base[name] = nextBag.base[name] or count end
+    end
+    self.data[bag] = nextBag
+    return self:save()
+end
+
+function record:canStore(bag, name)
+    if not self.data[bag] or not packs.allowed(name) then return false end
+    for _,p in pairs(self.data) do if p.base[name] or p.loot[name] then return false end end
+    return true
+end
+
+-- A manual withdrawal revokes the sale permission, even if an identical
+-- item is subsequently returned to the same pack.
+function record:manualRemoval(line)
+    local item, outer = line:lower():match("^you remove (.-) from your (.+)%.$")
+    if not item then return end
+    local pack, name = self.data[clean(outer)],clean(item)
+    if pack and pack.loot[name] then
+        pack.loot[name],pack.base[name] = nil,1
+        return self:save()
+    end
+end
+
+function record:transfer(job, line, take)
+    local item, outer
+    if take then item,outer = line:lower():match("^you remove (.-) from your (.+)%.$")
+    else item,outer = line:lower():match("^you place (.-) within your (.+)%.$") end
+    if not item then return end
+    local pack = self.data[job.name]
+    if not pack or (job.copies and job.copies~=pack.copies) or clean(outer) ~= job.name or clean(item) ~= job.item
+        or item:match("^%d+ ") or item:match("%f[%a]broken%f[%A]") then return false end
+    if take then
+        if not pack.loot[job.item] or pack.base[job.item] then return false end
+        pack.loot[job.item] = nil
+    else
+        if not self:canStore(job.name,job.item) then return false end
+        pack.loot[job.item] = 1
+    end
+    return self:save() or false
+end
+return packs

@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 NAME = "DragonGateCore"
 URL = "https://github.com/wizzydizzy-ctrl/dragons-gate-core/releases"
 MODULES = {
+    "huntPacks": "src/HuntPacks.lua",
     "combatProfiles": "src/DragonGateCombatProfiles.lua",
     "monsterCatalog": "data/DragonGateMonsterCatalog.lua",
     "lootCatalog": "data/DragonGateLootCatalog.lua",
