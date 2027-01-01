@@ -13,6 +13,8 @@ NAME = "DragonGateCore"
 URL = "https://github.com/wizzydizzy-ctrl/dragons-gate-core/releases"
 MODULES = {
     "combatProfiles": "src/DragonGateCombatProfiles.lua",
+    "monsterCatalog": "data/DragonGateMonsterCatalog.lua",
+    "lootCatalog": "data/DragonGateLootCatalog.lua",
     "spellCatalog": "data/DragonGateSpellCatalog.lua",
     "statusBox": "StatusBox.lua",
     "abbreviate": "CommandAbbreviations.lua",

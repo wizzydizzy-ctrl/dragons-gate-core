@@ -65,6 +65,21 @@ if not config.version then
 end
 
 local core = {api = 1, version = config.version, modules = modules}
+local monsterNames, objectNames, prices = 0, 0, 0
+for _ in pairs(modules.monsterCatalog) do monsterNames = monsterNames + 1 end
+for _, row in pairs(modules.lootCatalog) do
+    objectNames = objectNames + 1
+    if row.cost ~= nil then prices = prices + 1 end
+end
+-- A known name with multiple possible prices must not inherit a stale
+-- single price from a profile or a package bundled before Core.
+function modules.lootLookup(field, item)
+    local row = modules.lootCatalog[item]
+    if not row then return nil, false end
+    if field == "values" then return row.cost ~= nil and row or nil, true end
+    if field == "keywords" then return row.word, true end
+    return row, true
+end
 local releases = setmetatable({}, {__mode = "k"})
 
 function core.releaseFor(entry)
@@ -86,6 +101,8 @@ end
 local function showStatus()
     local batch = DGCoreUpdateBatch
     local rows = { {"Suite update", batch and ("Checking " .. batch.current) or "Idle"} }
+    rows[#rows + 1] = {"Monster catalog", monsterNames .. " names and aliases"}
+    rows[#rows + 1] = {"Object catalog", objectNames .. " names, " .. prices .. " priced"}
     for _, packageName in ipairs(supported) do
         local entry = installedEntry(packageName)
         if not entry then

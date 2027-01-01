@@ -53,6 +53,9 @@ local spareGear = {
 }
 
 local function gearKeyword(item, objectKeywords)
+    local catalog = DGCore and DGCore.api == 1 and DGCore.modules.lootCatalog
+    local row = catalog and catalog[item]
+    if row and row.word and row.word:match("^[a-z][a-z%-]*$") then return row.word end
     return objectKeywords[item] or item:match("([a-z][a-z%-]*)$")
 end
 

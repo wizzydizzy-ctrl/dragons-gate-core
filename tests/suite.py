@@ -139,6 +139,27 @@ def test(dirs):
         assert "0 installed, 11 already present, 0 failed" in run()
         assert before == len(requests)
         vm.execute('DGCore.run("status")')
+        vm.execute("""
+            local modules = DGCore.modules
+            local mobs = modules.monsterCatalog
+            assert(mobs["sea tark"] == "tark" and mobs["tark shaman"] == "shaman")
+            assert(mobs["yellow-skinned ogre shaman"] == "ogre")
+            local profiles = modules.combatProfiles
+            assert(profiles.dragonPath("1st stage Dragon") == "dragon/1st")
+            assert(profiles.dragonPath("2nd stage, winged white Dragon.") == "dragon/2nd")
+            assert(not profiles.dragonPath("2nd stage, winged white dragonfly."))
+            local items = DGItemTools.lootCatalog
+            assert(items.values["long bronze dagger"].cost == 70)
+            assert(items.values["chest"] == nil)
+            assert(items.selectors["heavy worn leather city guardsman armor"].ground[1] == "city")
+            assert(items.selectors["quiver of painted yew arrows"].containerExact[1] == "arrow")
+            assert(items.selectors["sinister black silk torturer robes"].word == "torturer")
+            local previous = modules.lootCatalog
+            modules.lootCatalog = {["long bronze dagger"]={cost=71}}
+            assert(items.values["long bronze dagger"].cost == 71)
+            modules.lootCatalog = previous
+            assert(items.values["long bronze dagger"].cost == 70)
+        """)
         output = ''.join(g.messages.values())
         assert "Available to install" not in output
         for script in ("getall", "sellall", "sellhunt", "TheHunt", "GrindShield", "GrindTurning"):

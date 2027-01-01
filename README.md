@@ -34,7 +34,15 @@ Use an individual update command if you only want to update that package. The su
 
 ## Shared behavior
 
-Core provides gear replacement, class and spell rules, common inventory and HUD readers, status formatting, and command abbreviations. Individual scripts control their own combat, recovery thresholds, and training. Item Tools owns the loot keywords and values. Use `getall update` for a catalog-only update.
+Core provides gear replacement, class and spell rules, common inventory and HUD readers, status formatting, and command abbreviations. Individual scripts control their own combat, recovery thresholds, and training. Core recognizes Dragon stages with wing and color descriptions, including second-stage Drakes.
+
+## Monster and loot catalogs
+
+TheHunt uses the shared monster names and target words in Core. Character and area restrictions still apply. Check the active source with `thehunt status`. Use `thehunt debug` to identify an unrecognized monster.
+
+TheHunt, GrindTurning, GetAll, SellAll and SellHunt share item names, command-specific keywords and base costs in silver. A merchant’s payout can vary. If several items have the same description but different prices, the price stays unknown for value comparisons. Saved keyword history stays in your profile.
+
+Run `dgcore update` to get the compatible versions together. After that, `dgcore update core` refreshes these catalogs on its own. Check catalog counts with `dgcore status`.
 
 ## Build
 
