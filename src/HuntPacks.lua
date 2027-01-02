@@ -75,7 +75,7 @@ end
 function packs.contents(job, line)
     local s = line:lower():match("^%s*(.-)%s*$")
     if not job.text then
-        if s == "there is nothing inside that." then return {} end
+        if s == "there is nothing inside that." then return {}, {} end
         local label, first = s:match("^inside (.-) you see%s*(.*)$")
         if not label then return end
         if clean(label) ~= job.name then return false end
@@ -88,15 +88,16 @@ function packs.contents(job, line)
     if not job.text:match("%.$") then return end
     local text = job.text:sub(1,-2):gsub("%s+"," "):gsub(",? and (an? )",", %1")
         :gsub(",? and (some )",", %1"):gsub(",? and (%d+ )",", %1")
-    local items = {}
+    local items, ordered = {}, {}
     for part in text:gmatch("[^,]+") do
         local name = clean(part)
         local count = itemQuantity(part)
         if not valid(name) or count < 1 or count > 99999 then return false end
         items[name] = (items[name] or 0) + count
+        ordered[#ordered+1] = {name=name, quantity=count}
     end
     if not next(items) then return false end
-    return items
+    return items, ordered
 end
 
 function packs.load(player)
