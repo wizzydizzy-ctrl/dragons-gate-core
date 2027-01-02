@@ -317,7 +317,7 @@ function record:transfer(job, line, take)
         local remaining = pack.loot[job.item] - 1
         pack.loot[job.item] = remaining > 0 and remaining or nil
     else
-        if not self:canStore(job.name,job.item,job.starting) then return false end
+        if not self:canStore(job.name,job.item,job.starting or job.repeated) then return false end
         pack.loot[job.item] = (pack.loot[job.item] or 0) + 1
     end
     return self:save() or false
