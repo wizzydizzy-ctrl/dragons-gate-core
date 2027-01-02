@@ -38,9 +38,11 @@ Core provides gear replacement, class and spell rules, common inventory and HUD 
 
 ## Optional backpack storage
 
-Run `dgcore update` to get compatible versions of Core, TheHunt and Item Tools. Open your carried backpacks, then set `thehunt backpack on` before starting. The setting defaults to off per character. Keep item pickup on and bag breaking off.
+Run `dgcore update` and wait for the suite to finish. Open and carry all your backpacks, then use `grindturning backpack on` or `thehunt backpack on`. Each setting defaults to off per character. Keep item pickup on and bag breaking off.
 
-Core stores starting contents and confirmed deposits in `DragonGateCoreData/hunt-backpacks-<character>.tsv` in the local Mudlet profile. The record survives stops and restarts. `sellhunt preview` checks eligible deposits without moving anything. SellHunt verifies the current contents and the game receipt before selling. SellAll leaves backpacks alone.
+Starting with the switch on or enabling it mid-run records equipped and loose gear and checks each backpack. Core saves the results and confirmed deposits in `DragonGateCoreData/hunt-backpacks-<character>.tsv` in the local Mudlet profile. Identical backpacks share protected item counts because their order can change. A partial check leaves earlier records intact and blocks SellHunt until a successful rescan. Restart with all backpacks open to retry.
+
+`sellhunt preview` checks eligible deposits without moving anything. SellHunt verifies current contents and the game receipt before selling. SellAll leaves backpacks alone and has separate rules for loose gear.
 
 ## Monster and loot catalogs
 

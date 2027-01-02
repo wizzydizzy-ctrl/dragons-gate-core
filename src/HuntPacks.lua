@@ -144,7 +144,7 @@ function packs.merge(group,job,contents)
     for name,n in pairs(contents) do counts[name] = (counts[name] or 0)+n end
 end
 
-function record:snapshot(bag, contents, copies)
+local function snapshot(self, bag, contents, copies)
     local old = self.data[bag]
     copies = copies or 1
     if old and next(old.loot) and old.copies ~= copies then return false end
@@ -161,8 +161,79 @@ function record:snapshot(bag, contents, copies)
     if old and next(nextBag.loot) then
         for name,count in pairs(old.base) do nextBag.base[name] = nextBag.base[name] or count end
     end
+    return nextBag
+end
+
+function record:snapshot(bag, contents, copies)
+    local nextBag = snapshot(self, bag, contents, copies)
+    if not nextBag then return false end
     self.data[bag] = nextBag
     return self:save()
+end
+
+-- Keep HUNT1 readable by earlier clients. This reserved name cannot be
+-- selected by list(), which only returns names ending in "backpack".
+local carried = "starting inventory"
+local incomplete = "inventory check pending"
+
+-- A canceled scan must never silently authorize an ordinary loose sale.
+function record:beginCheck()
+    self.data[incomplete] = {base={},loot={},copies=1}
+    return self:save()
+end
+
+function record:checking()
+    return self.data[incomplete] ~= nil
+end
+
+function record:personal()
+    if not self.data[carried] then return end
+    local names = {}
+    for _,info in pairs(self.data) do
+        for name in pairs(info.base) do names[name] = true end
+    end
+    return names
+end
+
+-- Rebuild the complete set in memory first. Physical ordinals are useful
+-- within a scan but can change after a transfer. Never use them as IDs.
+function record:beginRun(rows, inspections)
+    local jobs, expected = packs.list(rows), 0
+    local initial, combined, copies = {}, {}, {}
+    for _,row in ipairs(rows) do
+        local name = clean(row.name)
+        if not valid(name) then return false end
+        initial[name] = (initial[name] or 0) + (row.quantity or 1)
+        if name:find("backpack",1,true) then expected = expected + (row.quantity or 1) end
+    end
+    if #jobs == 0 or expected ~= #jobs then return false end
+    for _,job in ipairs(jobs) do
+        local check = inspections[job.selector]
+        if not check or check.name ~= job.name or not check.items then return false end
+        packs.merge(combined,job,check.items)
+        copies[job.name] = job.copies
+    end
+    local data = {[carried]={base=initial, loot={}, copies=1}}
+    for name,old in pairs(self.data) do
+        if next(old.loot) and copies[name] ~= old.copies then return false end
+    end
+    for name,contents in pairs(combined) do
+        local info = snapshot(self,name,contents,copies[name])
+        if not info then return false end
+        data[name] = info
+    end
+    -- Identical names in another pack or loose inventory revoke eligibility.
+    local personal = record.personal({data=data})
+    for _,info in pairs(data) do
+        for name in pairs(info.loot) do
+            if personal[name] then info.loot[name],info.base[name] = nil,1 end
+        end
+    end
+    local previous = self.data
+    self.data = data
+    if self:save() then return true end
+    self.data = previous
+    return false
 end
 
 function record:canStore(bag, name)
