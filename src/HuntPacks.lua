@@ -1,6 +1,7 @@
--- TheHunt and SellHunt share only confirmed transfers. Never infer a sale
--- from a newly seen item. A saved record is scoped to this profile and toon.
+-- TheHunt, GrindTurning and SellHunt share confirmed transfers. A saved
+-- record is scoped to this profile and character.
 local packs = {}
+packs.storesStartingInventory = true
 local record = {}
 record.__index = record
 
@@ -14,6 +15,10 @@ packs.clean = clean
 
 local function valid(name)
     return name and #name <= 160 and name:match("^[%a%d][%a%d '%-]*$")
+end
+
+local function itemQuantity(label)
+    return tonumber(label:match("^%s*(%d+)%s")) or 1
 end
 
 function packs.keyword(label)
@@ -86,7 +91,7 @@ function packs.contents(job, line)
     local items = {}
     for part in text:gmatch("[^,]+") do
         local name = clean(part)
-        local count = tonumber(part:match("^%s*(%d+)%s")) or 1
+        local count = itemQuantity(part)
         if not valid(name) or count < 1 or count > 99999 then return false end
         items[name] = (items[name] or 0) + count
     end
@@ -125,7 +130,7 @@ function packs.load(player)
                 local field,name,n = line:match("^(%a+)\t([^\t]+)\t(%d+)$")
                 if not current or not valid(name) or (field~="base" and field~="loot")
                     or current.base[name] or current.loot[name] or tonumber(n)<1
-                    or (field=="loot" and (n~="1" or not ordinaryLoot(name))) then return end
+                    or tonumber(n)>99999 or (field=="loot" and not ordinaryLoot(name)) then return end
                 if field=="loot" and packs.keyword(name) then field = "base" end
                 current[field][name] = tonumber(n)
             end
@@ -164,17 +169,27 @@ function packs.merge(group,job,contents)
     for name,n in pairs(contents) do counts[name] = (counts[name] or 0)+n end
 end
 
+function packs.count(contents, name)
+    local count = contents[name] or 0
+    if not name:match("s$") then count = count + (contents[name.."s"] or 0) end
+    return count
+end
+
 local function snapshot(self, bag, contents, copies)
     local old = self.data[bag]
     copies = copies or 1
     if old and next(old.loot) and old.copies ~= copies then return false end
     local nextBag = {base={}, loot={}, copies=copies}
-    for name,n in pairs(contents) do
-        if n == 1 and old and old.loot[name] and not old.base[name] then
-            nextBag.loot[name] = 1
-        else
-            nextBag.base[name] = n
+    local restored = {}
+    for name,count in pairs(old and old.loot or {}) do
+        if packs.count(contents,name)==count and not old.base[name] and not old.base[name.."s"] then
+            nextBag.loot[name] = count
+            restored[name] = true
+            if not name:match("s$") and contents[name.."s"] then restored[name.."s"] = true end
         end
+    end
+    for name,n in pairs(contents) do
+        if not restored[name] then nextBag.base[name] = n end
     end
     -- When resuming a hunt retain protection for original gear currently
     -- readied or temporarily moved outside the backpack.
@@ -222,13 +237,15 @@ end
 
 -- Rebuild the complete set in memory first. Physical ordinals are useful
 -- within a scan but can change after a transfer. Never use them as IDs.
-function record:beginRun(rows, inspections, source)
+function record:beginRun(rows, inspections, source, packLoose)
     local jobs, expected = packs.list(rows), 0
     local initial, combined, copies = {}, {}, {}
     for _,row in ipairs(rows) do
         local name = clean(row.name)
         if not valid(name) then return false end
-        initial[name] = (initial[name] or 0) + (row.quantity or 1)
+        if not packLoose or row.equipped or not packs.allowed(name) then
+            initial[name] = (initial[name] or 0) + (row.quantity or 1)
+        end
         if packs.keyword(name) then expected = expected + (row.quantity or 1) end
     end
     if #jobs == 0 or expected ~= #jobs then return false end
@@ -254,7 +271,10 @@ function record:beginRun(rows, inspections, source)
     local personal = record.personal({data=data})
     for _,info in pairs(data) do
         for name in pairs(info.loot) do
-            if personal[name] then info.loot[name],info.base[name] = nil,1 end
+            if personal[name] or personal[name.."s"] then
+                info.base[name] = info.loot[name]
+                info.loot[name] = nil
+            end
         end
     end
     local previous = self.data
@@ -264,9 +284,11 @@ function record:beginRun(rows, inspections, source)
     return false
 end
 
-function record:canStore(bag, name)
+function record:canStore(bag, name, repeated)
     if not self.data[bag] or not packs.allowed(name) then return false end
-    for _,p in pairs(self.data) do if p.base[name] or p.loot[name] then return false end end
+    for _,p in pairs(self.data) do
+        if p.base[name] or p.base[name.."s"] or (p.loot[name] and not repeated) then return false end
+    end
     return true
 end
 
@@ -277,7 +299,7 @@ function record:manualRemoval(line)
     if not item then return end
     local pack, name = self.data[clean(outer)],clean(item)
     if pack and pack.loot[name] then
-        pack.loot[name],pack.base[name] = nil,1
+        pack.loot[name],pack.base[name] = nil,pack.loot[name]
         return self:save()
     end
 end
@@ -289,13 +311,14 @@ function record:transfer(job, line, take)
     if not item then return end
     local pack = self.data[job.name]
     if not pack or (job.copies and job.copies~=pack.copies) or clean(outer) ~= job.name or clean(item) ~= job.item
-        or item:match("^%d+ ") or item:match("%f[%a]broken%f[%A]") then return false end
+        or itemQuantity(item) ~= 1 or item:match("%f[%a]broken%f[%A]") then return false end
     if take then
         if not pack.loot[job.item] or pack.base[job.item] then return false end
-        pack.loot[job.item] = nil
+        local remaining = pack.loot[job.item] - 1
+        pack.loot[job.item] = remaining > 0 and remaining or nil
     else
-        if not self:canStore(job.name,job.item) then return false end
-        pack.loot[job.item] = 1
+        if not self:canStore(job.name,job.item,job.starting) then return false end
+        pack.loot[job.item] = (pack.loot[job.item] or 0) + 1
     end
     return self:save() or false
 end
