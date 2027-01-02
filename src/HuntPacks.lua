@@ -16,25 +16,44 @@ local function valid(name)
     return name and #name <= 160 and name:match("^[%a%d][%a%d '%-]*$")
 end
 
-function packs.allowed(name)
+function packs.keyword(label)
+    local name = clean(label)
+    if name:match("%f[%a]knapsacks?$") then return "knapsack" end
+    if name:match("%f[%a]wicker%f[%A]")
+        and (name:match("%f[%a]packs?$") or name:match("%f[%a]backpacks?$")) then
+        return "wicker"
+    end
+    if name:match("%f[%a]backpacks?$") then return "backpack" end
+end
+
+local function ordinaryLoot(name)
     return valid(name) and not (name:match("%f[%a]backpacks?%f[%A]") or name:match("%f[%a]packs?$")
         or name:match("deposit[%s%-]box") or name:match("%f[%a]broken%f[%A]")
         or name:match("%f[%a]ruined%f[%A]") or name:match("%f[%a]coins?$"))
 end
 
+function packs.allowed(name)
+    return ordinaryLoot(name) and not packs.keyword(name)
+end
+
 -- Number each visible copy, but persist one combined baseline per name.
 -- If a matching copy cannot be inspected, skip the whole set.
 function packs.list(rows)
-    local out, seen, index = {}, {}, 0
+    local out, seen, ordinals = {}, {}, {}
     for _,row in ipairs(rows) do
         local name, count = clean(row.name), row.quantity or 1
-        if name:find("backpack",1,true) then
-            if not name:match("%f[%a]backpack$") or count ~= 1 then return {} end
-            index = index + 1
+        local keyword = packs.keyword(name)
+        if keyword then
+            if count ~= 1 or name:match("s$") then return {} end
+            -- A wicker backpack also matches the ordinary backpack noun.
+            local words = {keyword}
+            if keyword == "wicker" and name:match("%f[%a]backpack$") then words[2] = "backpack" end
+            for _,word in ipairs(words) do ordinals[word] = (ordinals[word] or 0) + 1 end
+            local index = ordinals[keyword]
             seen[name] = (seen[name] or 0) + 1
             if valid(name) and not row.equipped and row.carried ~= false and not row.broken and not row.locked
                 and (row.packOpen or row.state == "open") then
-                out[#out+1] = {name=name, selector=index==1 and "backpack" or index.." backpack"}
+                out[#out+1] = {name=name, selector=index==1 and keyword or index.." "..keyword}
             end
         end
     end
@@ -106,7 +125,8 @@ function packs.load(player)
                 local field,name,n = line:match("^(%a+)\t([^\t]+)\t(%d+)$")
                 if not current or not valid(name) or (field~="base" and field~="loot")
                     or current.base[name] or current.loot[name] or tonumber(n)<1
-                    or (field=="loot" and (n~="1" or not packs.allowed(name))) then return end
+                    or (field=="loot" and (n~="1" or not ordinaryLoot(name))) then return end
+                if field=="loot" and packs.keyword(name) then field = "base" end
                 current[field][name] = tonumber(n)
             end
             total = total+1
@@ -209,7 +229,7 @@ function record:beginRun(rows, inspections, source)
         local name = clean(row.name)
         if not valid(name) then return false end
         initial[name] = (initial[name] or 0) + (row.quantity or 1)
-        if name:find("backpack",1,true) then expected = expected + (row.quantity or 1) end
+        if packs.keyword(name) then expected = expected + (row.quantity or 1) end
     end
     if #jobs == 0 or expected ~= #jobs then return false end
     for _,job in ipairs(jobs) do

@@ -38,4 +38,29 @@ inspections["3 backpack"].items[job.item]=1
 assert(read():beginRun(rows,inspections))
 assert(not read():pending() and read():personal()[job.item])
 assert(not packs.load("Other"):personal())
+if packs.keyword then
+    local mixed = {
+        {name="small woven wicker backpack",state="open"},
+        {name="small leather knapsack",state="open"},
+        {name="large leather backpack",state="open"},
+        {name="large woven wicker backpack",state="open"},
+        {name="large leather knapsack",state="open"},
+    }
+    local jobs, scan = packs.list(mixed), {}
+    local expected = {"wicker","knapsack","2 backpack","2 wicker","2 knapsack"}
+    for i,job in ipairs(jobs) do
+        assert(job.selector==expected[i],job.selector)
+        job.items = {}
+        scan[job.selector] = job
+    end
+    assert(#jobs==5 and read():beginRun(mixed,scan,"grindturning"))
+    assert(read():personal()["small woven wicker backpack"])
+    assert(not packs.allowed("small leather knapsack"))
+    local ledger = read()
+    local job = {name="large leather knapsack",item="mining pick",copies=1}
+    assert(ledger:transfer(job,"You place the mining pick within your open large leather knapsack.",false))
+    assert(read():manualRemoval("You remove the mining pick from your open large leather knapsack."))
+    assert(not read():pending() and read():personal()["mining pick"])
+    print("PASS: mixed pack keywords, numbering and revocation on manual withdrawal")
+end
 print("PASS: complete five-copy record, interrupted check, recovery and duplicate protection")
