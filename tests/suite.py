@@ -154,6 +154,21 @@ def test(dirs):
             assert(items.selectors["heavy worn leather city guardsman armor"].ground[1] == "city")
             assert(items.selectors["quiver of painted yew arrows"].containerExact[1] == "arrow")
             assert(items.selectors["sinister black silk torturer robes"].word == "torturer")
+            for name,word in pairs({
+                ["canvas sack"]="sack", ["gauze bandages"]="bandages",
+                ["dirty oak-handled spade"]="spade", ["crumpled paper agc flier"]="agc",
+                ["bone studded bearskin hood"]="hood", ["sturdy reinforced leather hood"]="hood",
+                ["short mahogany-handled platinum knife"]="knife",
+                ["short rusting bronze gutting knife"]="gutting",
+            }) do
+                local row = items.selectors[name]
+                assert(row.ground[1] == word and not (row.groundMisses or {})[word], name)
+            end
+            assert(items.selectors["crumpled paper agc flier"].groundMisses.paper)
+            assert(items.selectors["bone studded bearskin hood"].groundMisses.studded)
+            assert(items.selectors["rough hewn maple shield"].shop[1]=="shield")
+            assert(items.selectors["two-handed longspear"].drop[1]=="longspear")
+            assert(items.values["bone studded bearskin hood"].cost > items.values["sturdy reinforced leather hood"].cost)
             local previous = modules.lootCatalog
             modules.lootCatalog = {["long bronze dagger"]={cost=71}}
             assert(items.values["long bronze dagger"].cost == 71)
