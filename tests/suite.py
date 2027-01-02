@@ -160,6 +160,8 @@ def test(dirs):
                 ["bone studded bearskin hood"]="hood", ["sturdy reinforced leather hood"]="hood",
                 ["short mahogany-handled platinum knife"]="knife",
                 ["short rusting bronze gutting knife"]="gutting",
+                ["two-handed banded bronze cudgel"]="cudgel", ["brass hilted silver khopesh"]="khopesh",
+                ["ebony handled silver war hammer"]="war",
             }) do
                 local row = items.selectors[name]
                 assert(row.ground[1] == word and not (row.groundMisses or {})[word], name)
@@ -168,6 +170,16 @@ def test(dirs):
             assert(items.selectors["bone studded bearskin hood"].groundMisses.studded)
             assert(items.selectors["rough hewn maple shield"].shop[1]=="shield")
             assert(items.selectors["two-handed longspear"].drop[1]=="longspear")
+            for name,word in pairs({
+                ["white wax candle"]="candle", ["copper studded leather gauntlets"]="gauntlets",
+                ["emerald owl figurine"]="owl", ["large hammered copper shield"]="shield",
+                ["ebony handled silver war hammer"]="war",
+            }) do
+                assert(items.selectors[name].drop[1]==word)
+            end
+            local shield=items.selectors["large hammered copper shield"]
+            assert(shield.dropMisses.hammered and shield.dropMisses.copper)
+            assert(shield.dropPrefixExceptions.shield["light battle scarred ebony parrying shield"])
             assert(items.values["bone studded bearskin hood"].cost > items.values["sturdy reinforced leather hood"].cost)
             local previous = modules.lootCatalog
             modules.lootCatalog = {["long bronze dagger"]={cost=71}}
