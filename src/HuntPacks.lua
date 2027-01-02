@@ -175,6 +175,11 @@ end
 -- selected by list(), which only returns names ending in "backpack".
 local carried = "starting inventory"
 local incomplete = "inventory check pending"
+local turning = "grindturning inventory"
+
+function record:fromTurning()
+    return self.data[turning] ~= nil
+end
 
 -- A canceled scan must never silently authorize an ordinary loose sale.
 function record:beginCheck()
@@ -197,7 +202,7 @@ end
 
 -- Rebuild the complete set in memory first. Physical ordinals are useful
 -- within a scan but can change after a transfer. Never use them as IDs.
-function record:beginRun(rows, inspections)
+function record:beginRun(rows, inspections, source)
     local jobs, expected = packs.list(rows), 0
     local initial, combined, copies = {}, {}, {}
     for _,row in ipairs(rows) do
@@ -214,6 +219,9 @@ function record:beginRun(rows, inspections)
         copies[job.name] = job.copies
     end
     local data = {[carried]={base=initial, loot={}, copies=1}}
+    if source == "grindturning" then
+        data[turning] = {base={}, loot={}, copies=1}
+    end
     for name,old in pairs(self.data) do
         if next(old.loot) and copies[name] ~= old.copies then return false end
     end
